@@ -3,7 +3,7 @@
 **The Dynamic Island, on the Mac you already have.** Free, open source and native, written
 in SwiftUI.
 
-<p align="center"><img src="media/notch.webp" width="600" alt="The island growing out of a MacBook notch, playing music"></p>
+<p align="center"><img src="media/notch.gif" width="600" alt="The island growing out of a MacBook notch, playing music"></p>
 
 Another Notch turns your MacBook's notch into a Dynamic Island. It grows out of the notch with
 the same spring motion as Apple's island, shows what's going on, then tucks itself away again.
