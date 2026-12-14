@@ -3,7 +3,7 @@
 **The Dynamic Island, on the Mac you already have.** Free, open source and native, written
 in SwiftUI.
 
-<!-- Screenshot or GIF: the island growing out of the notch -->
+<p align="center"><img src="media/notch.webp" width="600" alt="The island growing out of a MacBook notch, playing music"></p>
 
 Another Notch turns your MacBook's notch into a Dynamic Island. It grows out of the notch with
 the same spring motion as Apple's island, shows what's going on, then tucks itself away again.
@@ -32,6 +32,8 @@ browsers are left out unless you turn off **Only Music Apps**.
 | Mac without a notch | Hidden in the top-left or top-right corner until something happens, then grows out of it like the island on iPhone Duo: a dot, a circle, then the pill. Or hangs from the top center. |
 
 Notched Macs can use a corner too: pick it under **Position** in Settings.
+
+<p align="center"><img src="media/corner.gif" width="600" alt="The island in the top-left corner of a Mac without a notch"></p>
 
 ## Light on your Mac
 
