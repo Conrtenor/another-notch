@@ -40,7 +40,7 @@ final class WaveformView: NSView {
         tint.startPoint = CGPoint(x: 0, y: 0.5)
         tint.endPoint = CGPoint(x: 1, y: 0.5)
         let colors = CALayer()
-        colors.opacity = 0.9 // the iPhone's bars are a soft, flat tint of the artwork, not full brightness
+        colors.opacity = 1 // the softness is in the palette itself
         colors.addSublayer(tint)
         colors.mask = barMask
         layer?.addSublayer(colors)
@@ -58,8 +58,8 @@ final class WaveformView: NSView {
         super.layout()
         let w = bounds.width, h = bounds.height
         let n = CGFloat(bars.count)
-        let gap = w * 0.12
-        let barWidth = (w - (n - 1) * gap) / n
+        let gap = w / (2 * n - 1) // bars as wide as the gaps between them, like the iPhone
+        let barWidth = gap
         self.barWidth = barWidth
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -67,7 +67,7 @@ final class WaveformView: NSView {
         for (i, bar) in bars.enumerated() {
             bar.bounds = CGRect(x: 0, y: 0, width: barWidth, height: height(Self.rest))
             bar.position = CGPoint(x: CGFloat(i) * (barWidth + gap) + barWidth / 2, y: h / 2)
-            bar.cornerRadius = barWidth / 2
+            bar.cornerRadius = barWidth * 0.3 // softly squared ends
         }
         CATransaction.commit()
         if animating && !following { bounce() }
@@ -81,7 +81,7 @@ final class WaveformView: NSView {
     func update(palette: ArtworkTint.Palette, animating: Bool) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        tint.colors = [palette.leading, palette.leading].map { NSColor($0).cgColor } // one flat color
+        tint.colors = [palette.leading, palette.trailing].map { NSColor($0).cgColor } // lighter left, deeper right
         CATransaction.commit()
         guard animating != self.animating else { return }
         self.animating = animating
@@ -161,21 +161,30 @@ enum ArtworkTint {
         return palette
     }
 
+    /// The artwork's most vivid color, like the iPhone's waveform: each pixel counts by how colorful
+    /// and bright it is, so a few vivid pixels win over a large dull or dark area.
     private static func halves(of data: Data) -> Palette? {
         guard let image = NSImage(data: data),
               let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
-        var pixels = [UInt8](repeating: 0, count: 8)
-        guard let ctx = CGContext(data: &pixels, width: 2, height: 1, bitsPerComponent: 8, bytesPerRow: 8,
+        let n = 12
+        var pixels = [UInt8](repeating: 0, count: n * n * 4)
+        guard let ctx = CGContext(data: &pixels, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n * 4,
                                   space: CGColorSpaceCreateDeviceRGB(),
                                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         ctx.interpolationQuality = .medium
-        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: 2, height: 1))
-        func color(at i: Int) -> Color {
-            let ns = NSColor(red: CGFloat(pixels[i]) / 255, green: CGFloat(pixels[i + 1]) / 255,
-                             blue: CGFloat(pixels[i + 2]) / 255, alpha: 1)
-            return Color(nsColor: NSColor(hue: ns.hueComponent, saturation: min(ns.saturationComponent, 0.8),
-                                          brightness: max(ns.brightnessComponent, 0.85), alpha: 1))
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: n, height: n))
+        var r = 0.0, g = 0.0, b = 0.0, total = 0.0
+        for i in stride(from: 0, to: pixels.count, by: 4) {
+            let pr = Double(pixels[i]) / 255, pg = Double(pixels[i + 1]) / 255, pb = Double(pixels[i + 2]) / 255
+            let hi = max(pr, pg, pb), lo = min(pr, pg, pb)
+            let sat = hi > 0 ? (hi - lo) / hi : 0
+            let w = sat * sat * hi + 0.002 // a grey or black cover still averages to its own grey
+            r += pr * w; g += pg * w; b += pb * w; total += w
         }
-        return Palette(leading: color(at: 0), trailing: color(at: 4))
+        let ns = NSColor(red: r / total, green: g / total, blue: b / total, alpha: 1)
+        // Muted, like the iPhone's: a soft wash of the cover's color, fading a little deeper to the right.
+        let h = ns.hueComponent, sat = min(ns.saturationComponent * 0.55, 0.4)
+        return Palette(leading: Color(nsColor: NSColor(hue: h, saturation: sat * 0.85, brightness: 0.72, alpha: 1)),
+                       trailing: Color(nsColor: NSColor(hue: h, saturation: min(sat * 1.1, 0.45), brightness: 0.53, alpha: 1)))
     }
 }
