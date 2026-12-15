@@ -218,7 +218,7 @@ final class IslandController {
     }
 
     private static func currentScreenInfo(forceNoNotch: Bool) -> ScreenInfo {
-        guard let screen = NSScreen.screens.first else {
+        guard let screen = NSScreen.forIsland else {
             return ScreenInfo(frame: .zero, safeTopInset: 0, auxLeft: nil, auxRight: nil, menuBarHeight: 24, cornerRadius: 0)
         }
         var info = ScreenInfo(screen)

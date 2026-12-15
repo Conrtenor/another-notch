@@ -7,8 +7,8 @@
     <key>CFBundleIdentifier</key><string>com.anothernotch.app</string>
     <key>CFBundleExecutable</key><string>AnotherNotch</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>1.0.0</string>
-    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleShortVersionString</key><string>1.1.0</string>
+    <key>CFBundleVersion</key><string>2</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
     <key>NSAppleEventsUsageDescription</key><string>Another Notch shows what's playing in Music or Spotify on the island.</string>

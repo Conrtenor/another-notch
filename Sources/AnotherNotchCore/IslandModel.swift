@@ -54,7 +54,8 @@ public struct IslandModel: Sendable {
         return hasNotch ? .idleNotch : .hidden
     }
 
-    private var tucksInMenuMode: Bool { !hasNotch && origin != .topCenter }
+    /// Only a corner island on a notchless display tucks away while a menu is open.
+    public var tucksInMenuMode: Bool { !hasNotch && origin != .topCenter }
 
     public mutating func apply(_ e: IslandEvent, now: Date) {
         switch e {

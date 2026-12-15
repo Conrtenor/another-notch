@@ -26,7 +26,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated { controller?.rebuild() }
         }
 
-        menuMode = MenuModeSource(menuBarBand: { [weak controller] in controller?.menuBarBand ?? .zero }) { [weak controller] in
+        menuMode = MenuModeSource(menuBarBand: { [weak controller] in controller?.menuBarBand ?? .zero },
+                                  isNeeded: { [weak controller] in controller?.model.tucksInMenuMode ?? false }) { [weak controller] in
             controller?.send($0)
         }
         menuMode?.start()

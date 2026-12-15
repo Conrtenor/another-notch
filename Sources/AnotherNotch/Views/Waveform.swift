@@ -25,8 +25,6 @@ final class WaveformView: NSView {
     private let bars = (0..<AudioBands.count).map { _ in CALayer() }
     /// The artwork's colors, left to right, shown through the bars.
     private let tint = CAGradientLayer()
-    /// A faint light band down the middle of every bar.
-    private let sheen = CAGradientLayer()
     /// Holds the bars; it masks the colors, so the bars cut the gradient out.
     private let barMask = CALayer()
     private var animating = false
@@ -41,17 +39,13 @@ final class WaveformView: NSView {
         wantsLayer = true
         tint.startPoint = CGPoint(x: 0, y: 0.5)
         tint.endPoint = CGPoint(x: 1, y: 0.5)
-        sheen.startPoint = CGPoint(x: 0, y: 0.5)
-        sheen.endPoint = CGPoint(x: 1, y: 0.5)
-        sheen.compositingFilter = "screenBlendMode"
         let colors = CALayer()
+        colors.opacity = 0.9 // the iPhone's bars are a soft, flat tint of the artwork, not full brightness
         colors.addSublayer(tint)
-        colors.addSublayer(sheen)
         colors.mask = barMask
         layer?.addSublayer(colors)
         for bar in bars {
             bar.anchorPoint = CGPoint(x: 0.5, y: 0.5)
-            bar.transform = CATransform3DMakeScale(1, Self.rest, 1)
             bar.backgroundColor = NSColor.black.cgColor
             barMask.addSublayer(bar)
         }
@@ -64,35 +58,30 @@ final class WaveformView: NSView {
         super.layout()
         let w = bounds.width, h = bounds.height
         let n = CGFloat(bars.count)
-        let gap = w * 0.09
+        let gap = w * 0.12
         let barWidth = (w - (n - 1) * gap) / n
+        self.barWidth = barWidth
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for l in [tint.superlayer, tint, barMask].compactMap({ $0 }) { l.frame = bounds }
-        // One light band per bar: clear at its edges, lighter at its center.
-        sheen.frame = bounds
-        var stops: [NSNumber] = [], colors: [CGColor] = []
-        for i in 0..<bars.count {
-            let x0 = CGFloat(i) * (barWidth + gap)
-            for (dx, a) in [(0.0, 0.0), (0.5, 0.28), (1.0, 0.0)] as [(CGFloat, CGFloat)] {
-                stops.append(NSNumber(value: Double((x0 + dx * barWidth) / max(w, 1))))
-                colors.append(NSColor(white: 1, alpha: a).cgColor)
-            }
-        }
-        sheen.locations = stops
-        sheen.colors = colors
         for (i, bar) in bars.enumerated() {
-            bar.bounds = CGRect(x: 0, y: 0, width: barWidth, height: h)
+            bar.bounds = CGRect(x: 0, y: 0, width: barWidth, height: height(Self.rest))
             bar.position = CGPoint(x: CGFloat(i) * (barWidth + gap) + barWidth / 2, y: h / 2)
             bar.cornerRadius = barWidth / 2
         }
         CATransaction.commit()
+        if animating && !following { bounce() }
     }
+
+    private var barWidth: CGFloat = 0
+    /// A bar's height for a level (0…1). Heights, not a vertical scale, so the ends stay round and the
+    /// quietest bar is a dot, as on the iPhone.
+    private func height(_ level: CGFloat) -> CGFloat { max(barWidth, bounds.height * level) }
 
     func update(palette: ArtworkTint.Palette, animating: Bool) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        tint.colors = [palette.leading, palette.trailing].map { NSColor($0).cgColor }
+        tint.colors = [palette.leading, palette.leading].map { NSColor($0).cgColor } // one flat color
         CATransaction.commit()
         guard animating != self.animating else { return }
         self.animating = animating
@@ -111,7 +100,7 @@ final class WaveformView: NSView {
             CATransaction.setAnimationDuration(1.0 / 20) // one tick: the bars glide from update to update
             CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .linear))
             for (i, bar) in bars.enumerated() where i < levels.count {
-                bar.transform = CATransform3DMakeScale(1, CGFloat(levels[i]), 1)
+                bar.bounds.size.height = height(CGFloat(levels[i]))
             }
             CATransaction.commit()
         } else if following {
@@ -122,9 +111,9 @@ final class WaveformView: NSView {
 
     private func bounce() {
         for (i, bar) in bars.enumerated() {
-            let bounce = CABasicAnimation(keyPath: "transform.scale.y")
-            bounce.fromValue = 0.25
-            bounce.toValue = 1.0
+            let bounce = CABasicAnimation(keyPath: "bounds.size.height")
+            bounce.fromValue = height(0.25)
+            bounce.toValue = height(1)
             bounce.duration = Self.periods[i]
             bounce.autoreverses = true
             bounce.repeatCount = .infinity
@@ -137,15 +126,15 @@ final class WaveformView: NSView {
     /// Settle to rest from wherever each bar is.
     private func settle() {
         for bar in bars {
-            let now = bar.presentation()?.value(forKeyPath: "transform.scale.y") as? CGFloat ?? Self.rest
+            let now = bar.presentation()?.bounds.height ?? height(Self.rest)
             bar.removeAllAnimations()
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            bar.transform = CATransform3DMakeScale(1, Self.rest, 1)
+            bar.bounds.size.height = height(Self.rest)
             CATransaction.commit()
-            let settle = CABasicAnimation(keyPath: "transform.scale.y")
+            let settle = CABasicAnimation(keyPath: "bounds.size.height")
             settle.fromValue = now
-            settle.toValue = Self.rest
+            settle.toValue = height(Self.rest)
             settle.duration = 0.25
             bar.add(settle, forKey: "settle")
         }

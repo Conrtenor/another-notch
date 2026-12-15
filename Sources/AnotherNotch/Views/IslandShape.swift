@@ -75,6 +75,8 @@ struct IslandOutline: Shape {
 struct LiquidBridge: Shape {
     var island: CGRect
     var bubble: CGRect
+    /// How far the island's solid edge sits inside its rect (a notch's top fillets flare out past it).
+    var inset: CGFloat = 0
 
     var animatableData: AnimatablePair<AnimatablePair<CGPoint.AnimatableData, CGSize.AnimatableData>,
                                        AnimatablePair<CGPoint.AnimatableData, CGSize.AnimatableData>> {
@@ -93,8 +95,11 @@ struct LiquidBridge: Shape {
     func path(in _: CGRect) -> Path {
         let r1 = island.height / 2, r2 = bubble.width / 2
         let toRight = bubble.midX >= island.midX
-        let end = CGPoint(x: toRight ? island.maxX - r1 : island.minX + r1, y: island.midY)
-        guard let n = LiquidNeck(from: end, radius: r1, to: CGPoint(x: bubble.midX, y: bubble.midY), radius: r2)
+        let end = CGPoint(x: toRight ? island.maxX - inset - r1 : island.minX + inset + r1, y: island.midY)
+        // Breaks at 3/4 of the resting gap: a spring settling snaps to its end value, so a neck still
+        // alive at rest would vanish in one frame.
+        guard let n = LiquidNeck(from: end, radius: r1, to: CGPoint(x: bubble.midX, y: bubble.midY), radius: r2,
+                                 reach: (IslandLayout.bubbleGap + inset) * 0.75)
         else { return Path() }
         var p = Path()
         p.move(to: n.upperStart)
@@ -125,7 +130,7 @@ struct IslandSilhouette: Shape {
         var shape = island.path(in: rect).cgPath
         if bubble.width > 0.5 { shape = shape.union(Path(ellipseIn: bubble).cgPath) }
         if neck {
-            let bridge = LiquidBridge(island: island.rect, bubble: bubble).path(in: rect)
+            let bridge = LiquidBridge(island: island.rect, bubble: bubble, inset: island.flush ? IslandStyle.notchTopRadius : 0).path(in: rect)
             if !bridge.isEmpty { shape = shape.union(bridge.cgPath) }
         }
         return Path(shape)

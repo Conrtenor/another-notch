@@ -6,6 +6,8 @@ enum IslandStyle {
     static let grow = Animation.spring(duration: 0.5, bounce: 0.05)
     /// Shrinking back: calmer, settles almost without bouncing.
     static let shrink = Animation.spring(duration: 0.35, bounce: 0.08)
+    /// A split ending, the bubble fusing back into the island: slow enough to see the merge.
+    static let retreat = Animation.spring(duration: 0.55, bounce: 0)
     /// New content appears once the shape is past its overshoot; old content leaves at once.
     /// Apple's Mac island brings content in sooner (~0.17 s), but riding the overshoot makes the
     /// bounce read as too much, so we wait for the shape.

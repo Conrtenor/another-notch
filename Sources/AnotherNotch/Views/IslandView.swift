@@ -30,31 +30,32 @@ struct IslandView: View {
         let shapeRect = end != nil && !shown ? (lastShown == .zero ? controller.local(controller.restingPillFrame) : lastShown) : main
         let outline = IslandOutline(rect: shapeRect, radius: radius(for: p, height: shapeRect.height), flush: flush,
                                     floor: floor, emerge: end != nil && !shown ? 0 : 1, end: end)
+        // A split ending (the bubble drawing back into the island) gets a slower spring of its own: on the
+        // shrink spring the bubble was swallowed in a few frames and read as a pop.
         let spring = reduceMotion ? IslandStyle.reduced
+            : previous.isSplit && !p.isSplit ? IslandStyle.retreat
             : IslandMotion.grows(from: previous, to: p) ? IslandStyle.grow : IslandStyle.shrink
+
+        // Hidden, the bubble is a disc at the island's top middle, where no corner can ever show it.
+        let inset = flush ? IslandStyle.notchTopRadius : 0
+        let d = max(0, min(main.height, main.width) - 2)
+        let hiddenBubble = CGRect(x: main.midX - d / 2, y: main.minY, width: d, height: d)
+        let b = bubble ?? hiddenBubble
 
         ZStack(alignment: .topLeading) {
             Color.clear
 
             if !reduceMotion {
-                LiquidBridge(island: main, bubble: bubble ?? CGRect(x: main.midX, y: main.midY, width: 0, height: 0))
+                LiquidBridge(island: main, bubble: b, inset: inset)
                     .fill(Color.black)
             }
 
-            // Hidden, the bubble is a point at the island's center: nothing of it can show at an edge.
-            // It grows out from under the island into place, and shrinks back into it.
-            let hiddenBubble = CGRect(x: main.midX, y: main.midY, width: 0, height: 0)
-            let b = bubble ?? hiddenBubble
-            Circle()
-                .fill(Color.black)
-                .frame(width: b.width, height: b.height)
-                .overlay {
-                    if case .split(_, let bubbleActivity) = p {
-                        BubbleContent(activity: bubbleActivity).transition(Self.contentTransition)
-                    }
-                }
-                .clipShape(Circle()) // leaving content goes with the bubble, never ghosts behind it
-                .offset(x: b.minX, y: b.minY) // fully black: hidden behind the island, never faded
+            BubbleDisc(rect: b).fill(Color.black) // fully black: hidden behind the island, never faded
+            if case .split(_, let bubbleActivity) = p {
+                BubbleContent(activity: bubbleActivity)
+                    .position(x: b.midX, y: b.midY)
+                    .transition(Self.contentTransition)
+            }
 
             ZStack(alignment: .topLeading) {
                 outline.fill(Color.black)
@@ -72,7 +73,7 @@ struct IslandView: View {
                 // the neck and the bubble together, so it follows the liquid join. On a notch it fades
                 // out toward the top, so it never runs along the screen's real edge.
                 if colorScheme == .dark, showsKeyLine(p) {
-                    IslandSilhouette(island: outline, bubble: bubble ?? CGRect(x: main.midX, y: main.midY, width: 0, height: 0),
+                    IslandSilhouette(island: outline, bubble: b,
                                      neck: !reduceMotion)
                         .stroke(IslandStyle.keyLine, lineWidth: IslandStyle.keyLineWidth)
                         .mask { if flush { keyLineFade(top: controller.local(controller.screen.frame).minY) } else { Color.black } }
@@ -161,6 +162,26 @@ struct IslandView: View {
         case .alert(let a), .split(let a, _): "alert-\(a.kind)"
         }
     }
+}
+
+private extension Presentation {
+    var isSplit: Bool { if case .split = self { true } else { false } }
+}
+
+/// The bubble's disc. A shape rather than a frame and offset, so its whole rect springs with the island
+/// (a frame-and-offset circle snapped away instead of sliding back under the island).
+private struct BubbleDisc: Shape {
+    var rect: CGRect
+
+    var animatableData: AnimatablePair<CGPoint.AnimatableData, CGSize.AnimatableData> {
+        get { AnimatablePair(rect.origin.animatableData, rect.size.animatableData) }
+        set {
+            rect = CGRect(x: newValue.first.first, y: newValue.first.second,
+                          width: max(0, newValue.second.first), height: max(0, newValue.second.second))
+        }
+    }
+
+    func path(in _: CGRect) -> Path { Path(ellipseIn: rect) }
 }
 
 /// Content coming or going: blurred, slightly smaller, transparent at amount 1.

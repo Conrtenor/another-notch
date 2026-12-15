@@ -8,12 +8,15 @@ import AppKit
 final class MenuModeSource {
     private let send: (IslandEvent) -> Void
     private let menuBarBand: () -> CGRect
+    /// Menu mode changes nothing on a notched Mac, so there it never looks at the windows.
+    private let isNeeded: () -> Bool
     private var monitor: Any?
     private var timer: Timer?
     private var inMenuMode = false
 
-    init(menuBarBand: @escaping () -> CGRect, send: @escaping (IslandEvent) -> Void) {
+    init(menuBarBand: @escaping () -> CGRect, isNeeded: @escaping () -> Bool, send: @escaping (IslandEvent) -> Void) {
         self.menuBarBand = menuBarBand
+        self.isNeeded = isNeeded
         self.send = send
     }
 
@@ -24,7 +27,7 @@ final class MenuModeSource {
     }
 
     private func pointerMoved() {
-        guard timer == nil, menuBarBand().contains(NSEvent.mouseLocation) else { return }
+        guard timer == nil, isNeeded(), menuBarBand().contains(NSEvent.mouseLocation) else { return }
         timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.check() }
         }

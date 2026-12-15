@@ -70,7 +70,7 @@ struct AlertContent: View {
 }
 
 /// The iOS 27 battery: a solid body with no outline, the charge as a brighter fill over a dim
-/// track, a small cap on the right, and a big bolt cut out of the middle as an outline.
+/// track, and a small cap on the right. No bolt, as on the iPhone.
 struct ChargingBattery: View {
     let percent: Int
     var color: Color = IslandStyle.charging
@@ -86,16 +86,6 @@ struct ChargingBattery: View {
             }
             .frame(width: 25, height: 12)
             .clipShape(RoundedRectangle(cornerRadius: 4.5, style: .continuous))
-            .overlay {
-                // The bolt pokes out a little above and below the battery, so it's drawn, not only
-                // cut out: a solid bolt with a thin gap around it, like Apple's.
-                ZStack {
-                    Bolt().fill(color)
-                    Bolt().stroke(style: StrokeStyle(lineWidth: 1, lineJoin: .round)).blendMode(.destinationOut)
-                }
-                .frame(width: 14.5, height: 20)
-            }
-            .compositingGroup()
             UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: 0,
                                    bottomTrailingRadius: 1.5, topTrailingRadius: 1.5, style: .continuous)
                 .fill(percent >= 100 ? color : color.opacity(0.35))
@@ -106,20 +96,6 @@ struct ChargingBattery: View {
     }
 }
 
-/// Apple's battery bolt: two blades with sharp tips, joined by rounded S-shaped bends.
-struct Bolt: Shape {
-    func path(in r: CGRect) -> Path {
-        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: r.minX + x * r.width, y: r.minY + y * r.height) }
-        // tip, bend, notch, tip, bend, notch
-        let pts = [p(0.72, 0), p(0, 0.6), p(0.47, 0.58), p(0.28, 1), p(1, 0.4), p(0.53, 0.42)]
-        let radii: [CGFloat] = [0.035, 0.06, 0.02, 0.035, 0.06, 0.02].map { $0 * r.height }
-        var path = Path()
-        path.move(to: CGPoint(x: (pts[5].x + pts[0].x) / 2, y: (pts[5].y + pts[0].y) / 2))
-        for i in pts.indices { path.addArc(tangent1End: pts[i], tangent2End: pts[(i + 1) % pts.count], radius: radii[i]) }
-        path.closeSubpath()
-        return path
-    }
-}
 
 /// The small circle beside the island in the split state.
 struct BubbleContent: View {

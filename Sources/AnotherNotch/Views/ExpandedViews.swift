@@ -26,7 +26,7 @@ struct ExpandedContent: View {
                     .animation(IslandStyle.trackChange, value: info.title)
                     Spacer(minLength: 0)
                     Waveform(palette: ArtworkTint.palette(for: info.artwork), animating: info.isPlaying)
-                        .frame(width: 20, height: 16)
+                        .frame(width: 24, height: 14)
                 }
                 Progress(info: info)
                 HStack(spacing: 36) {

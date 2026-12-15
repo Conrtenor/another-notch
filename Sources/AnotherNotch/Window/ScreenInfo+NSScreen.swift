@@ -15,3 +15,12 @@ extension ScreenInfo {
             cornerRadius: builtIn ? 10 : 0)
     }
 }
+
+extension NSScreen {
+    /// The one display the island lives on: the Mac's own screen. With the lid closed (clamshell) it is
+    /// no longer listed, so the primary display takes over; other external displays never get one.
+    static var forIsland: NSScreen? {
+        screens.first { ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber).map { CGDisplayIsBuiltin($0.uint32Value) != 0 } ?? false }
+            ?? screens.first
+    }
+}

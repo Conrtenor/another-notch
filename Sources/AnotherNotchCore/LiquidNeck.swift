@@ -14,7 +14,7 @@ public struct LiquidNeck: Equatable, Sendable {
     /// How far apart (edge to edge) the circles can be before the neck snaps.
     public static let reach: CGFloat = 6
     /// How far the neck clings along each circle: 0 hugs the centre line, 1 the full spread.
-    static let spread: CGFloat = 0.5
+    static let spread: CGFloat = 0.7
     static let handleSize: CGFloat = 2.4
 
     public init?(from c1: CGPoint, radius r1: CGFloat, to c2: CGPoint, radius r2: CGFloat,
@@ -27,7 +27,10 @@ public struct LiquidNeck: Equatable, Sendable {
             u1 = acos((r1 * r1 + d * d - r2 * r2) / (2 * r1 * d))
             u2 = acos((r2 * r2 + d * d - r1 * r1) / (2 * r2 * d))
         }
-        let v = Self.spread
+        // Viscous: full at first, then a smooth pinch that tapers to nothing at `reach` (smoothstep, so
+        // there is no last-frame drop).
+        let parting = d < r1 + r2 ? 0 : min(1, (d - r1 - r2) / reach)
+        let v = Self.spread * (1 - parting * parting * (3 - 2 * parting))
         let between = atan2(c2.y - c1.y, c2.x - c1.x)
         let maxSpread = acos((r1 - r2) / d)
         let a1 = between + u1 + (maxSpread - u1) * v
