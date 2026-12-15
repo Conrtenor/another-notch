@@ -44,10 +44,11 @@ waveform follows music it uses about 35 MB and about 1% CPU.
 
 1. Download `Another-Notch.zip` from [Releases](../../releases) and unzip it.
 2. Move **Another Notch** to your Applications folder.
-3. The first time, **right-click it and choose Open**. Releases aren't notarized by Apple yet,
-   so macOS asks you to confirm once.
+3. Open it. Releases aren't notarized by Apple yet, so the first time macOS says it can't check
+   the app. Click **Done**, then open **System Settings → Privacy & Security**, scroll down and
+   click **Open Anyway** next to Another Notch. You only do this once.
 
-Requires macOS 14 Sonoma or later. The waveform following the music needs macOS 14.2 or later;
+Requires macOS 14 Sonoma or later, on Apple Silicon or Intel. The waveform following the music needs macOS 14.2 or later;
 on older versions the bars bounce on their own.
 
 ### Permissions
