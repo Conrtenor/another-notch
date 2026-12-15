@@ -11,6 +11,9 @@ struct IslandView: View {
     let controller: IslandController
     /// The presentation the last change started from, to pick the grow or shrink spring.
     @State private var previous: Presentation = .hidden
+    /// True from a split's start until its merge has played out. The rest of the time the bubble and
+    /// neck aren't drawn at all, so no other animation can ever show them.
+    @State private var bubbleLive = false
     @State private var pressed = false
     /// The last frame a corner pill had on screen: hidden, it pulls back into this pill's end.
     @State private var lastShown: CGRect = .zero
@@ -38,8 +41,10 @@ struct IslandView: View {
 
         // Hidden, the bubble is a disc at the island's top middle, where no corner can ever show it.
         let inset = flush ? IslandStyle.notchTopRadius : 0
-        let d = max(0, min(main.height, main.width) - 2)
-        let hiddenBubble = CGRect(x: main.midX - d / 2, y: main.minY, width: d, height: d)
+        // With no island showing (a corner pill shrinks to a dot) it's nothing at the dot, or it shows.
+        let d = shown ? max(0, min(main.height, main.width) - 2) : 0
+        let hiddenBubble = CGRect(x: shapeRect.midX - d / 2, y: flush ? shapeRect.minY : shapeRect.midY - d / 2,
+                                  width: d, height: d)
         let b = bubble ?? hiddenBubble
 
         ZStack(alignment: .topLeading) {
@@ -48,9 +53,13 @@ struct IslandView: View {
             if !reduceMotion {
                 LiquidBridge(island: main, bubble: b, inset: inset)
                     .fill(Color.black)
+                    .opacity(bubbleLive || p.isSplit ? 1 : 0)
+                    .animation(nil, value: bubbleLive)
             }
 
-            BubbleDisc(rect: b).fill(Color.black) // fully black: hidden behind the island, never faded
+            BubbleDisc(rect: b).fill(Color.black) // fully black when drawn, never faded
+                .opacity(bubbleLive || p.isSplit ? 1 : 0)
+                .animation(nil, value: bubbleLive)
             if case .split(_, let bubbleActivity) = p {
                 BubbleContent(activity: bubbleActivity)
                     .position(x: b.midX, y: b.midY)
@@ -73,7 +82,7 @@ struct IslandView: View {
                 // the neck and the bubble together, so it follows the liquid join. On a notch it fades
                 // out toward the top, so it never runs along the screen's real edge.
                 if colorScheme == .dark, showsKeyLine(p) {
-                    IslandSilhouette(island: outline, bubble: b,
+                    IslandSilhouette(island: outline, bubble: bubbleLive || p.isSplit ? b : CGRect(x: b.midX, y: b.midY, width: 0, height: 0),
                                      neck: !reduceMotion)
                         .stroke(IslandStyle.keyLine, lineWidth: IslandStyle.keyLineWidth)
                         .mask { if flush { keyLineFade(top: controller.local(controller.screen.frame).minY) } else { Color.black } }
@@ -95,7 +104,16 @@ struct IslandView: View {
                 controller.send(.clickedIsland)
             })
         .animation(spring, value: p)
-        .onChange(of: p) { _, new in previous = new }
+        .onChange(of: p) { old, new in
+            previous = new
+            if new.isSplit {
+                bubbleLive = true
+            } else if old.isSplit {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { // the retreat spring has settled
+                    if !controller.presentation.isSplit { bubbleLive = false }
+                }
+            }
+        }
     }
 
     private static let contentTransition = AnyTransition.asymmetric(

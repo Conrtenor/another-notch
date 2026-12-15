@@ -159,12 +159,37 @@ final class IslandController {
             return e
         }) { monitors.append(m) }
         // Clicks anywhere outside our app collapse the expanded island.
-        if let m = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .leftMouseUp, .rightMouseUp], handler: { [weak self] event in
             MainActor.assumeIsolated {
                 guard let self, case .expanded = self.presentation else { return }
-                self.send(.clickedOutside)
+                // A click on the wallpaper starts macOS's reveal-desktop slide when the button comes up, and
+                // the window server holds our frames for its first ~0.3 s: a collapse started then freezes and
+                // jumps to the end. Starting after it lets the whole collapse play.
+                if event.type == .leftMouseDown || event.type == .rightMouseDown {
+                    self.desktopClick = Self.clickIsOnDesktop()
+                    if !self.desktopClick { self.send(.clickedOutside) }
+                    return
+                }
+                guard self.desktopClick else { return }
+                self.desktopClick = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+                    MainActor.assumeIsolated {
+                        guard let self, case .expanded = self.presentation else { return }
+                        self.send(.clickedOutside)
+                    }
+                }
             }
         }) { monitors.append(m) }
+    }
+
+    private var desktopClick = false
+
+    /// True when the pointer is over the wallpaper or desktop icons, not over any app's window.
+    private static func clickIsOnDesktop() -> Bool {
+        let n = NSWindow.windowNumber(at: NSEvent.mouseLocation, belowWindowWithWindowNumber: 0)
+        guard n > 0, let info = (CGWindowListCopyWindowInfo([.optionIncludingWindow], CGWindowID(n)) as? [[String: Any]])?.first,
+              let layer = info[kCGWindowLayer as String] as? Int else { return true }
+        return layer < Int(CGWindowLevelForKey(.normalWindow))
     }
 
     /// Brings the app that's playing to the front, unhiding it (or launching it), and closes the island.

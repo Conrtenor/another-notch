@@ -94,6 +94,7 @@ struct LiquidBridge: Shape {
 
     func path(in _: CGRect) -> Path {
         let r1 = island.height / 2, r2 = bubble.width / 2
+        guard r2 > 0.5 else { return Path() } // no bubble, no neck
         let toRight = bubble.midX >= island.midX
         let end = CGPoint(x: toRight ? island.maxX - inset - r1 : island.minX + inset + r1, y: island.midY)
         // Breaks at 3/4 of the resting gap: a spring settling snaps to its end value, so a neck still
